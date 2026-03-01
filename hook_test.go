@@ -162,10 +162,6 @@ func TestHandleSessionStart(t *testing.T) {
 		if s.Generation != 0 {
 			t.Errorf("expected generation 0, got %d", s.Generation)
 		}
-		expectedTitle := "[cb:sess-1] myproject"
-		if s.TabTitle != expectedTitle {
-			t.Errorf("expected tab_title %q, got %q", expectedTitle, s.TabTitle)
-		}
 	})
 
 	t.Run("archives existing and creates new generation", func(t *testing.T) {
@@ -212,10 +208,6 @@ func TestHandleSessionStart(t *testing.T) {
 		if gen1.Status != "review" {
 			t.Errorf("expected gen1 status review, got %s", gen1.Status)
 		}
-		expectedTitle := "[cb:sess-1] myproject"
-		if gen1.TabTitle != expectedTitle {
-			t.Errorf("expected gen1 tab_title %q, got %q", expectedTitle, gen1.TabTitle)
-		}
 	})
 }
 
@@ -246,10 +238,6 @@ func TestHandleUserPromptSubmit(t *testing.T) {
 		}
 		if s.Label != "do something" {
 			t.Errorf("expected label 'do something', got %s", s.Label)
-		}
-		expectedTitle := "[cb:prompt] do something"
-		if s.TabTitle != expectedTitle {
-			t.Errorf("expected tab_title %q, got %q", expectedTitle, s.TabTitle)
 		}
 	})
 

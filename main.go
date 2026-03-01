@@ -75,14 +75,6 @@ func main() {
 			},
 		},
 		&cobra.Command{
-			Use:   "focus <id>",
-			Short: "Focus a Ghostty tab by session ID prefix",
-			Args:  cobra.ExactArgs(1),
-			RunE: func(cmd *cobra.Command, args []string) error {
-				return cmdFocus(args[0])
-			},
-		},
-		&cobra.Command{
 			Use:   "log-path",
 			Short: "Print the prompt log file path",
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -362,17 +354,4 @@ func cmdHistory(n int) error {
 	renderHistory(&buf, entries)
 	buf.WriteTo(os.Stdout) //nolint:errcheck
 	return nil
-}
-
-func cmdFocus(prefix string) error {
-	reg, err := loadRegistry()
-	if err != nil {
-		return err
-	}
-	s := reg.findByPrefix(prefix)
-	if s == nil {
-		return fmt.Errorf("no unique session matching prefix %q", prefix)
-	}
-	tag := tabTitleTag(s.SessionID)
-	return focusGhosttyTab(tag)
 }

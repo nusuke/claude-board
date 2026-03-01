@@ -74,16 +74,3 @@ func TestCmdClear(t *testing.T) {
 		t.Errorf("expected active-sess to remain, got %s", reg.Sessions[0].SessionID)
 	}
 }
-
-func TestCmdFocus(t *testing.T) {
-	tmpDir := t.TempDir()
-	t.Setenv("HOME", tmpDir)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmpDir, ".config"))
-
-	t.Run("returns error for unknown prefix", func(t *testing.T) {
-		err := cmdFocus("zzz")
-		if err == nil {
-			t.Fatal("expected error for unknown prefix")
-		}
-	})
-}

@@ -128,9 +128,6 @@ claude-board stats
 claude-board history
 claude-board history -n 50
 
-# Focus a Ghostty tab by session ID prefix
-claude-board focus a1b2
-
 # Print the prompt log file path
 claude-board log-path
 ```

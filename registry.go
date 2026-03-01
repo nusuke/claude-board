@@ -15,7 +15,6 @@ type Session struct {
 	Label          string    `json:"label"`
 	CWD            string    `json:"cwd"`
 	Status         string    `json:"status"`
-	TabTitle       string    `json:"tab_title,omitempty"`
 	StartedAt      time.Time `json:"started_at"`
 	LastActivity   time.Time `json:"last_activity"`
 	Generation     int       `json:"generation,omitempty"`

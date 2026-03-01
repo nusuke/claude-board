@@ -73,11 +73,6 @@ func labelFromCWD(cwd string) string {
 func handleSessionStart(input *HookInput) error {
 	now := time.Now()
 	label := labelFromCWD(input.CWD)
-	title := formatTabTitle(input.SessionID, label)
-
-	if err := setTabTitle(title); err != nil {
-		fmt.Fprintf(os.Stderr, "claude-board: set tab title failed: %v\n", err)
-	}
 
 	return withRegistry(func(reg *Registry) error {
 		if s := reg.findSession(input.SessionID); s != nil {
@@ -89,7 +84,6 @@ func handleSessionStart(input *HookInput) error {
 				Label:        label,
 				CWD:          input.CWD,
 				Status:       "review",
-				TabTitle:     title,
 				StartedAt:    now,
 				LastActivity: now,
 				Generation:   s.Generation + 1,
@@ -101,7 +95,6 @@ func handleSessionStart(input *HookInput) error {
 			Label:        label,
 			CWD:          input.CWD,
 			Status:       "review",
-			TabTitle:     title,
 			StartedAt:    now,
 			LastActivity: now,
 		})
@@ -147,13 +140,6 @@ func handleUserPromptSubmit(input *HookInput) error {
 		if prompt != "" {
 			s.Label = truncateLabel(strings.Join(strings.Fields(prompt), " "), 50)
 		}
-
-		// Update tab title to reflect the current label.
-		title := formatTabTitle(input.SessionID, s.Label)
-		if err := setTabTitle(title); err != nil {
-			fmt.Fprintf(os.Stderr, "claude-board: set tab title failed: %v\n", err)
-		}
-		s.TabTitle = title
 
 		return nil
 	})
