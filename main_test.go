@@ -54,7 +54,7 @@ func TestCmdClear(t *testing.T) {
 		reg.Sessions = append(reg.Sessions,
 			Session{SessionID: "active-sess", Status: "running", LastActivity: now},
 			Session{SessionID: "done-sess", Status: "done", LastActivity: now},
-			Session{SessionID: "stale-sess", Status: "running", LastActivity: now.Add(-31 * time.Minute)},
+			Session{SessionID: "stale-sess", Status: "running", LastActivity: now.Add(-91 * time.Minute)},
 		)
 		return nil
 	})

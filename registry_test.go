@@ -157,7 +157,7 @@ func TestClearDone(t *testing.T) {
 	t.Run("removes stale sessions", func(t *testing.T) {
 		reg := &Registry{
 			Sessions: []Session{
-				{SessionID: "a", Status: "running", LastActivity: now.Add(-31 * time.Minute)},
+				{SessionID: "a", Status: "running", LastActivity: now.Add(-91 * time.Minute)},
 				{SessionID: "b", Status: "running", LastActivity: now},
 			},
 		}

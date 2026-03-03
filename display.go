@@ -12,7 +12,7 @@ import (
 	"golang.org/x/term"
 )
 
-const staleThreshold = 30 * time.Minute
+const staleThreshold = 90 * time.Minute
 const reviewTimeout = 10 * time.Minute
 const idleReviewThreshold = 30 * time.Second
 

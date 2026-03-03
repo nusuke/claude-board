@@ -286,7 +286,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			Sessions: []Session{{
 				SessionID:    "stale-sess",
 				Status:       "running",
-				LastActivity: now.Add(-31 * time.Minute),
+				LastActivity: now.Add(-91 * time.Minute),
 			}},
 		}
 		var buf bytes.Buffer
