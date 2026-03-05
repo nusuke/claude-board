@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -37,6 +39,14 @@ func main() {
 	historyCmd.Flags().IntP("n", "n", 20, "Number of entries to show")
 
 	rootCmd.AddCommand(
+		&cobra.Command{
+			Use:   "resume [id-prefix]",
+			Short: "Resume a Claude Code session (exec claude --resume)",
+			Args:  cobra.ExactArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				return cmdResume(args[0])
+			},
+		},
 		&cobra.Command{
 			Use:   "watch",
 			Short: "Auto-refresh dashboard every 2 seconds",
@@ -110,7 +120,9 @@ const (
 	actionHistory
 	actionDeleteMode
 	actionEsc
-	actionDigit1 // actionDigit1 + n encodes digit n+1
+	actionUp
+	actionDown
+	actionEnter
 )
 
 func cmdWatch() error {
@@ -154,14 +166,46 @@ func cmdWatch() error {
 			if err != nil {
 				return
 			}
+			// Handle escape sequences (arrow keys: ESC [ A/B).
+			if n == 3 && buf[0] == 0x1b && buf[1] == '[' {
+				switch buf[2] {
+				case 'A': // Up
+					select {
+					case actionCh <- actionUp:
+					default:
+					}
+					continue
+				case 'B': // Down
+					select {
+					case actionCh <- actionDown:
+					default:
+					}
+					continue
+				}
+			}
 			for i := 0; i < n; i++ {
 				switch {
 				case buf[i] == 'q' || buf[i] == 'Q' || buf[i] == 0x03: // q, Q, Ctrl-C
 					close(quit)
 					return
-				case buf[i] == 0x1b: // Esc
+				case buf[i] == 0x1b: // Esc (standalone, not part of a sequence)
 					select {
 					case actionCh <- actionEsc:
+					default:
+					}
+				case buf[i] == 0x0d || buf[i] == 0x0a: // Enter
+					select {
+					case actionCh <- actionEnter:
+					default:
+					}
+				case buf[i] == 'k' || buf[i] == 'K':
+					select {
+					case actionCh <- actionUp:
+					default:
+					}
+				case buf[i] == 'j' || buf[i] == 'J':
+					select {
+					case actionCh <- actionDown:
 					default:
 					}
 				case buf[i] == 'c' || buf[i] == 'C':
@@ -184,11 +228,6 @@ func cmdWatch() error {
 					case actionCh <- actionDeleteMode:
 					default:
 					}
-				case buf[i] >= '1' && buf[i] <= '9':
-					select {
-					case actionCh <- actionDigit1 + watchAction(buf[i]-'1'):
-					default:
-					}
 				}
 			}
 		}
@@ -200,6 +239,7 @@ func cmdWatch() error {
 	var flashExpiry time.Time
 	var showHistory bool
 	var deleteMode bool
+	cursor := 0
 
 	for {
 		select {
@@ -218,37 +258,59 @@ func cmdWatch() error {
 				} else {
 					return nil // quit
 				}
+			case act == actionUp:
+				if cursor > 0 {
+					cursor--
+				}
+			case act == actionDown:
+				if reg != nil && cursor < len(reg.Sessions)-1 {
+					cursor++
+				}
+			case act == actionEnter:
+				if reg != nil && cursor < len(reg.Sessions) {
+					if deleteMode {
+						sid := reg.Sessions[cursor].SessionID
+						short := sid
+						if len(short) > 6 {
+							short = short[:6]
+						}
+						if wErr := withRegistry(func(r *Registry) error {
+							kept := make([]Session, 0, len(r.Sessions)-1)
+							for i := range r.Sessions {
+								if r.Sessions[i].SessionID != sid {
+									kept = append(kept, r.Sessions[i])
+								}
+							}
+							r.Sessions = kept
+							return nil
+						}); wErr == nil {
+							flashMsg = fmt.Sprintf("removed %s", short)
+						} else {
+							flashMsg = fmt.Sprintf("rm error: %v", wErr)
+						}
+						flashExpiry = time.Now().Add(flashDuration)
+						lastReload = time.Time{} // force reload
+						deleteMode = false
+					} else {
+						s := &reg.Sessions[cursor]
+						resumeCmd := fmt.Sprintf("cd %s && claude --resume %s", s.CWD, s.SessionID)
+						if copyToClipboard(resumeCmd) == nil {
+							short := s.SessionID
+							if len(short) > 6 {
+								short = short[:6]
+							}
+							flashMsg = fmt.Sprintf("copied resume %s", short)
+						} else {
+							flashMsg = "clipboard copy failed"
+						}
+						flashExpiry = time.Now().Add(flashDuration)
+					}
+				}
 			case act == actionDeleteMode:
 				if !deleteMode && reg != nil && len(reg.Sessions) > 0 {
 					deleteMode = true
 					showHistory = false
 				}
-			case act >= actionDigit1 && deleteMode:
-				idx := int(act - actionDigit1)
-				if reg != nil && idx < len(reg.Sessions) {
-					sid := reg.Sessions[idx].SessionID
-					short := sid
-					if len(short) > 6 {
-						short = short[:6]
-					}
-					if wErr := withRegistry(func(r *Registry) error {
-						kept := make([]Session, 0, len(r.Sessions)-1)
-						for i := range r.Sessions {
-							if r.Sessions[i].SessionID != sid {
-								kept = append(kept, r.Sessions[i])
-							}
-						}
-						r.Sessions = kept
-						return nil
-					}); wErr == nil {
-						flashMsg = fmt.Sprintf("removed %s", short)
-					} else {
-						flashMsg = fmt.Sprintf("rm error: %v", wErr)
-					}
-					flashExpiry = time.Now().Add(flashDuration)
-					lastReload = time.Time{} // force reload
-				}
-				deleteMode = false
 			case act == actionClear:
 				var removed int
 				if wErr := withRegistry(func(r *Registry) error {
@@ -281,6 +343,15 @@ func cmdWatch() error {
 			lastReload = time.Now()
 		}
 
+		// Clamp cursor to valid range after reload.
+		if reg != nil && len(reg.Sessions) > 0 {
+			if cursor >= len(reg.Sessions) {
+				cursor = len(reg.Sessions) - 1
+			}
+		} else {
+			cursor = 0
+		}
+
 		// Build the entire frame in a buffer, then write it in one shot to avoid flicker.
 		var buf bytes.Buffer
 		buf.WriteString("\033[H\033[J") // move home + clear
@@ -289,7 +360,7 @@ func cmdWatch() error {
 			entries, _ := loadLogTail(20)
 			renderHistory(&buf, entries)
 		} else {
-			renderDashboard(&buf, reg, deleteMode)
+			renderDashboard(&buf, reg, deleteMode, cursor)
 		}
 
 		// Flash message.
@@ -302,9 +373,9 @@ func cmdWatch() error {
 
 		// Footer with key hints.
 		if deleteMode {
-			fmt.Fprintf(&buf, " \033[33mpress 1-%d to remove, Esc to cancel\033[0m", len(reg.Sessions))
+			fmt.Fprintf(&buf, " \033[33m↑↓\033[0m\033[33m select  \033[0m\033[33mEnter\033[0m\033[33m remove  \033[0m\033[33mEsc\033[0m\033[33m cancel\033[0m")
 		} else {
-			fmt.Fprintf(&buf, " \033[2mc\033[0m clear  \033[2md\033[0m delete  \033[2mr\033[0m reload  \033[2mh\033[0m history  \033[2mq\033[0m quit")
+			fmt.Fprintf(&buf, " \033[2m↑↓\033[0m select  \033[2mEnter\033[0m resume  \033[2mc\033[0m clear  \033[2md\033[0m delete  \033[2mr\033[0m reload  \033[2mh\033[0m history  \033[2mq\033[0m quit")
 		}
 
 		buf.WriteTo(os.Stdout) //nolint:errcheck
@@ -354,4 +425,30 @@ func cmdHistory(n int) error {
 	renderHistory(&buf, entries)
 	buf.WriteTo(os.Stdout) //nolint:errcheck
 	return nil
+}
+
+func cmdResume(prefix string) error {
+	reg, err := loadRegistry()
+	if err != nil {
+		return err
+	}
+	s := reg.findByPrefix(prefix)
+	if s == nil {
+		return fmt.Errorf("no unique session matching prefix %q", prefix)
+	}
+
+	claudeBin, err := exec.LookPath("claude")
+	if err != nil {
+		return fmt.Errorf("claude not found in PATH: %w", err)
+	}
+
+	fmt.Printf("resuming session %s ...\n", s.SessionID[:min(6, len(s.SessionID))])
+	return syscall.Exec(claudeBin, []string{"claude", "--resume", s.SessionID}, os.Environ())
+}
+
+// copyToClipboard copies text to the system clipboard using pbcopy (macOS).
+func copyToClipboard(text string) error {
+	cmd := exec.Command("pbcopy")
+	cmd.Stdin = bytes.NewBufferString(text)
+	return cmd.Run()
 }

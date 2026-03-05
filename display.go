@@ -27,11 +27,11 @@ var displayFrame atomic.Int64
 
 func displayDashboard(reg *Registry) {
 	var buf bytes.Buffer
-	renderDashboard(&buf, reg, false)
+	renderDashboard(&buf, reg, false, -1)
 	buf.WriteTo(os.Stdout) //nolint:errcheck
 }
 
-func renderDashboard(w *bytes.Buffer, reg *Registry, deleteMode bool) {
+func renderDashboard(w *bytes.Buffer, reg *Registry, deleteMode bool, cursor int) {
 	sessions := reg.Sessions
 	if len(sessions) == 0 {
 		renderWelcome(w)
@@ -84,14 +84,11 @@ func renderDashboard(w *bytes.Buffer, reg *Registry, deleteMode bool) {
 
 	for i := range sessions {
 		s := &sessions[i]
-		var id string
-		if deleteMode && i < 9 {
-			id = fmt.Sprintf("[%d]", i+1)
-		} else {
-			id = s.SessionID
-			if len(id) > 6 {
-				id = id[:6]
-			}
+		selected := i == cursor
+
+		id := s.SessionID
+		if len(id) > 6 {
+			id = id[:6]
 		}
 
 		displayStatus := s.Status
@@ -146,7 +143,12 @@ func renderDashboard(w *bytes.Buffer, reg *Registry, deleteMode bool) {
 
 		label := s.Label
 
-		line := fmt.Sprintf(" %s %s %s",
+		prefix := " "
+		if selected {
+			prefix = ">"
+		}
+		line := fmt.Sprintf("%s%s %s %s",
+			prefix,
 			padRight(id, colID),
 			status,
 			padRight(label, colLabel),
@@ -157,7 +159,10 @@ func renderDashboard(w *bytes.Buffer, reg *Registry, deleteMode bool) {
 		if showLast {
 			line += " " + padRight(relativeTime(now.Sub(s.LastActivity)), colLast)
 		}
-		if displayStatus == "done" || displayStatus == "stale" {
+		if selected {
+			// Reverse video for selected row.
+			line = "\033[7m" + line + "\033[0m"
+		} else if displayStatus == "done" || displayStatus == "stale" {
 			line = "\033[2m" + line + "\033[0m" // dim (gray out)
 		}
 		fmt.Fprintln(w, line)

@@ -135,7 +135,7 @@ func TestDisplayDashboard(t *testing.T) {
 	t.Run("no sessions", func(t *testing.T) {
 		reg := &Registry{}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "No active sessions") {
 			t.Error("expected welcome message for empty registry")
 		}
@@ -164,7 +164,7 @@ func TestDisplayDashboard(t *testing.T) {
 			},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		output := buf.String()
 		if !strings.Contains(output, "abcdef") {
 			t.Error("expected session ID abcdef in output")
@@ -230,7 +230,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			}},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "running") {
 			t.Error("expected running session to display as 'running'")
 		}
@@ -245,7 +245,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			}},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "confirm") {
 			t.Error("expected confirm session to display as 'confirm'")
 		}
@@ -260,7 +260,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			}},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "for review") {
 			t.Error("expected review session to display as 'for review'")
 		}
@@ -275,7 +275,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			}},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "for review") {
 			t.Error("expected idle running session to display as 'for review'")
 		}
@@ -290,7 +290,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			}},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "stale") {
 			t.Error("expected stale session to display as 'stale'")
 		}
@@ -305,7 +305,7 @@ func TestRenderDashboardDisplayStatus(t *testing.T) {
 			}},
 		}
 		var buf bytes.Buffer
-		renderDashboard(&buf, reg, false)
+		renderDashboard(&buf, reg, false, -1)
 		if !strings.Contains(buf.String(), "stale") {
 			t.Error("expected expired review session to display as 'stale'")
 		}
